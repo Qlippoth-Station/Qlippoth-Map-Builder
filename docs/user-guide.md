@@ -135,6 +135,10 @@ Stations also have two **submodes**, switched at the top of the Checks list:
   example *Engineering*, *Engine & power storage*, *Atmospherics*. The checks then ask for what that department has in
   a normal station: its job spawn points, lockers, vendors and machines. The department's problems are shown first,
   in the department's colour.
+- **Department → Custom (sandbox)**: pick *Custom (sandbox)* in the department list when you are inventing a new kind
+  of department or just drawing freely. Then no checks get in your way: nothing is shown in red and nothing blocks
+  saving or exporting. Only small notes about unknown or renamed objects stay. Pick a real department, or switch to
+  **Station**, when you want the work checked.
 
 ## Changing what you made
 

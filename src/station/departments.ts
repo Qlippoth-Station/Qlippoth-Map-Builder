@@ -6,7 +6,7 @@
 // when any placed entity id starts with one of its prefixes; circuit boards, flatpacks and other parts that are
 // not the machine itself do not count.
 
-export const DEPARTMENTS = ["engineering", "medical", "science", "security", "cargo", "service", "command"] as const;
+export const DEPARTMENTS = ["engineering", "medical", "science", "security", "cargo", "service", "command", "custom"] as const;
 export type DepartmentId = (typeof DEPARTMENTS)[number];
 
 export interface Requirement {
@@ -454,11 +454,24 @@ export const DEPARTMENT_INFO: Record<DepartmentId, DepartmentInfo> = {
       },
     ],
   },
+  // Sandbox: a new kind of department, or free drawing. No department has rules for it, so it runs no design checks
+  // at all (see Editor.validate); only the game-data notes about ids are listed, as plain warnings.
+  custom: {
+    id: "custom",
+    name: "Custom (sandbox)",
+    color: "#8a94a6",
+    areas: [],
+  },
 };
 
 /** The areas ticked when a department is first picked: all but the optional ones. */
 export function defaultAreas(department: DepartmentId): string[] {
   return DEPARTMENT_INFO[department].areas.filter((area) => !area.optional).map((area) => area.id);
+}
+
+/** The sandbox department: free drawing, no design checks. */
+export function isSandbox(department: DepartmentId | undefined): boolean {
+  return department === "custom";
 }
 
 export function isDepartment(value: unknown): value is DepartmentId {

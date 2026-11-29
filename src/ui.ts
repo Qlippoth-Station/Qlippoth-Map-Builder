@@ -325,6 +325,9 @@ export function buildSidebar(editor: Editor, view: MapView, actions: { exportPac
             h(
               "div",
               { class: "department-areas", role: "group", "aria-label": `${info.name} areas` },
+              ...(info.areas.length === 0
+                ? [h("span", { class: "muted", title: "Free drawing and new kinds of departments: no design checks, nothing is critical" }, "Sandbox: no checks, draw freely")]
+                : []),
               ...info.areas.map((area) =>
                 h(
                   "label",

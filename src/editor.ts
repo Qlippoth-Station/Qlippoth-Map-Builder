@@ -28,7 +28,7 @@ import { pickEntry, SET_PREFIX, spawnerData, type RandomSetLibrary } from "./ran
 import { MODE_INFO, type ModeId } from "./modes";
 import { findItem, type Palette } from "./palette";
 import { CHECK_GROUPS, departmentChecks, exportableChecks, lightChecks, moduleEdgeChecks, type CheckGroup } from "./station/checks";
-import { defaultAreas, DEPARTMENT_INFO, type DepartmentId } from "./station/departments";
+import { defaultAreas, DEPARTMENT_INFO, isSandbox, type DepartmentId } from "./station/departments";
 
 /** What a click does. */
 export const ACTIONS = ["brush", "erase", "select"] as const;
@@ -970,9 +970,11 @@ export class Editor {
     if (this.mode === "domain") this.validateDomain(warnings);
     if (this.mode === "station") {
       const department = this.stationKind === "department" ? this.doc.department : undefined;
-      if (department) warnings.push(...departmentChecks(this.doc, this.palette, department.id, department.areas));
-      if (this.profile === "exportable") warnings.push(...exportableChecks(this.doc, this.palette, !department));
-      warnings.push(...moduleEdgeChecks(this.doc, this.palette), ...lightChecks(this.doc, this.palette));
+      if (!isSandbox(department?.id)) {
+        if (department) warnings.push(...departmentChecks(this.doc, this.palette, department.id, department.areas));
+        if (this.profile === "exportable") warnings.push(...exportableChecks(this.doc, this.palette, !department));
+        warnings.push(...moduleEdgeChecks(this.doc, this.palette), ...lightChecks(this.doc, this.palette));
+      }
     }
 
     // One warning per id and layer, pointing at its first cell.
@@ -991,6 +993,10 @@ export class Editor {
         // The game refuses to load a map with an entity or tile it does not know.
         else warnings.push({ message: `Unknown ${layer} id "${id}" (not in the current palette); the game will not load the map.`, at, level: "error", group: "gamedata" });
       }
+    }
+    // Sandbox: nothing is critical; the notes about ids stay so nothing surprises at export, but none blocks or alarms.
+    if (this.mode === "station" && this.stationKind === "department" && isSandbox(this.doc.department?.id)) {
+      for (const warning of warnings) delete warning.level;
     }
     return sortWarnings(warnings);
   }
