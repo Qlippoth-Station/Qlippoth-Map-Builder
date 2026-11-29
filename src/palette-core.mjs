@@ -48,8 +48,8 @@ export async function buildPalette(source, YAML, progress = () => {}) {
     // Game YAML uses custom tags (!type:Foo); they are irrelevant here and parsed as plain values.
     // Some files start with a BOM, which the parser does not accept.
     try {
-      const doc = YAML.parse(text.replace(/^﻿/, ""), { logLevel: "silent", uniqueKeys: false });
-      return Array.isArray(doc) ? doc : [];
+      const doc = YAML.parse(text.replace(/^﻿/, ""), { logLevel: "silent", uniqueKeys: false, customTags: [variantsTag(YAML)] });
+      return Array.isArray(doc) ? doc.flatMap(expandVariants) : [];
     } catch {
       unreadable.push(path);
       return [];
@@ -95,7 +95,7 @@ export async function buildPalette(source, YAML, progress = () => {}) {
   const tileCredits = new Map();
   const attributions = await source.text("Textures/Tiles/attributions.yml");
   for (const entry of attributions ? parseDocs("Textures/Tiles/attributions.yml", attributions) : []) {
-    for (const name of entry?.files ?? []) tileCredits.set(name, { license: entry.license, copyright: entry.copyright });
+    for (const name of list(entry?.files)) tileCredits.set(name, { license: entry.license, copyright: entry.copyright });
   }
   const tiles = [];
   for (const [id, proto] of tileProtos) {
@@ -150,8 +150,8 @@ export async function buildPalette(source, YAML, progress = () => {}) {
     if (entry.proto.name) result.name = entry.proto.name;
     if (entry.proto.suffix) result.suffix = entry.proto.suffix;
     if (entry.proto.placement) result.placement = entry.proto.placement;
-    for (const category of entry.proto.categories ?? []) result.categories.add(category);
-    for (const component of entry.proto.components ?? []) {
+    for (const category of list(entry.proto.categories)) result.categories.add(category);
+    for (const component of list(entry.proto.components)) {
       if (!component?.type) continue;
       const { type, ...fields } = component;
       result.components[type] = { ...result.components[type], ...fields };
@@ -192,7 +192,7 @@ export async function buildPalette(source, YAML, progress = () => {}) {
       const score = [relative.includes("Spawners/Random") ? 0 : 1, Object.keys(components).length, id.length];
       if (!spawnerCarrier || compareScores(score, spawnerCarrier.score) < 0) spawnerCarrier = { id, score };
     }
-    const tags = new Set(components.Tag?.tags ?? []);
+    const tags = new Set(list(components.Tag?.tags));
     const categories = [...resolved.categories, ...Object.keys(components).map((type) => COMPONENT_CATEGORIES[type]).filter(Boolean)];
     const icon = icons[i];
     const name = stripMarkup(resolved.name ?? "") || id;
@@ -296,7 +296,59 @@ async function mapLimit(items, limit, fn, onProgress = () => {}) {
 
 function parents(proto) {
   if (!proto.parent) return [];
-  return Array.isArray(proto.parent) ? proto.parent : [proto.parent];
+  return (Array.isArray(proto.parent) ? proto.parent : [proto.parent]).filter((parent) => typeof parent === "string");
+}
+
+/** A field that should hold a list; anything else (a fork's own syntax, a typo) counts as empty. */
+function list(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+// ---- Prototype variants ----
+// The game expands one prototype entry into several when fields are written as
+//   id: !type:CreateVariants { values: [A, B, C] }          (one value per variant)
+//   categories: !type:CreateVariants { sequences: [[], [X], [X]] }   (one list per variant)
+// anywhere in the entry, components included. Variant i takes item i of every such field.
+
+class Variants {
+  constructor(options) {
+    this.options = Array.isArray(options) ? options : [];
+  }
+}
+
+function variantsTag(YAML) {
+  return {
+    tag: "!type:CreateVariants",
+    collection: "map",
+    nodeClass: YAML.YAMLMap,
+    resolve(map) {
+      const node = new YAML.YAMLMap();
+      node.items = map.items;
+      node.toJSON = function (key, ctx) {
+        const fields = YAML.YAMLMap.prototype.toJSON.call(this, key, ctx) ?? {};
+        return new Variants(fields.values ?? fields.sequences);
+      };
+      return node;
+    },
+  };
+}
+
+function expandVariants(proto) {
+  let count = 0;
+  const scan = (value) => {
+    if (value instanceof Variants) count = Math.max(count, value.options.length);
+    else if (Array.isArray(value)) value.forEach(scan);
+    else if (value && typeof value === "object") Object.values(value).forEach(scan);
+  };
+  scan(proto);
+  if (!count) return [proto];
+  const pick = (value, i) => {
+    if (value instanceof Variants) return value.options[i];
+    if (Array.isArray(value)) return value.map((item) => pick(item, i));
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, pick(item, i)]));
+    return value;
+  };
+  return Array.from({ length: count }, (_, i) => pick(proto, i));
 }
 
 function compareScores(a, b) {
