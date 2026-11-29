@@ -300,6 +300,12 @@ The palette's names and pictures come from one game codebase, Qlippoth Station b
 
 Press **Use…** next to a codebase to see what changes before you switch: how many objects it removes and adds, listed by the prototype file they are defined in (click a file to see its objects). It also warns when objects placed in the open map would be missing in the other codebase. **Use** switches; **Back** keeps the current one.
 
+Every fork changes things, so the editor follows the codebase you pick:
+
+- If some of its prototypes are written in a way the editor does not understand, the build still finishes; the few it skipped are listed under the status line.
+- A new station is set up like that codebase's own station maps, so the game you host it on can load it (an older fork's game refuses map parts it does not know). The exported gameMap uses its station type, emergency shuttle and name prefix.
+- Checks about objects that codebase does not have at all are not shown.
+
 ## Common problems
 
 | Problem | What to do |

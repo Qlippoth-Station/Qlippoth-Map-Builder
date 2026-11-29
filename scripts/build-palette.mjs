@@ -62,6 +62,13 @@ function trimAfterEnd(buffer) {
 const source = {
   list: async (dir) => walk(path.join(resources, dir)).map(relative),
   has: (file) => fs.existsSync(path.join(resources, file)),
+  size: (file) => {
+    try {
+      return fs.statSync(path.join(resources, file)).size;
+    } catch {
+      return undefined;
+    }
+  },
   text: async (file) => {
     try {
       return fs.readFileSync(path.join(resources, file), "utf8");
@@ -87,7 +94,7 @@ function gameCommit() {
   }
 }
 
-const { palette, atlas, credits, unreadable } = await buildPalette(source, YAML);
+const { palette, atlas, credits, unreadable, warnings } = await buildPalette(source, YAML);
 
 const png = new PNG({ width: atlas.width, height: atlas.height });
 png.data = Buffer.from(atlas.data.buffer, atlas.data.byteOffset, atlas.data.byteLength);
@@ -97,6 +104,9 @@ fs.writeFileSync(path.join(outDir, "palette.json"), JSON.stringify({ ...palette,
 fs.writeFileSync(path.join(outDir, "credits.json"), JSON.stringify(credits, null, 1));
 
 for (const file of unreadable) console.warn(`Skipped unreadable YAML: Resources/${file}`);
+for (const warning of warnings) console.warn(`Prototype not fully read: ${warning}`);
+if (palette.station) console.log(`New stations follow ${palette.station.gameMap} (${palette.station.gridComponents?.length ?? "unknown"} grid components)`);
+else console.warn("No station map found in the map pools; new stations use the editor's built-in template.");
 const items = palette.items;
 const count = (layer) => items.filter((item) => item.layer === layer).length;
 const hidden = items.filter((item) => item.flags?.hidden).length;

@@ -970,7 +970,7 @@ export class Editor {
     if (this.mode === "domain") this.validateDomain(warnings);
     if (this.mode === "station") {
       const department = this.stationKind === "department" ? this.doc.department : undefined;
-      if (department) warnings.push(...departmentChecks(this.doc, department.id, department.areas));
+      if (department) warnings.push(...departmentChecks(this.doc, this.palette, department.id, department.areas));
       if (this.profile === "exportable") warnings.push(...exportableChecks(this.doc, this.palette, !department));
       warnings.push(...moduleEdgeChecks(this.doc, this.palette), ...lightChecks(this.doc, this.palette));
     }

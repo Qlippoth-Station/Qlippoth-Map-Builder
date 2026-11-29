@@ -92,6 +92,23 @@ The palette builder is shared: `src/palette-core.mjs` runs in Node for CI and in
 Maps keep prototype ids, so a map made with one codebase lists unknown ids in another; project files record the
 codebase they were made with.
 
+Forks differ, so the editor adapts to the codebase instead of assuming Qlippoth's:
+
+- **Prototypes in shapes the builder does not expect** (a field of the wrong type, a fork's own YAML tags) are left
+  out or read in part, and listed after the build; one odd prototype never stops the whole palette. Upstream's
+  `!type:CreateVariants` entries are expanded into their variants like the game does.
+- **New stations** are written like the codebase's own: the palette records a station profile from the smallest
+  station map in its map pools (the components its station grids carry, its engine version, station prototype,
+  emergency shuttle and name prefix). A fork on an older engine does not get components it does not know, which
+  would stop the map from loading.
+- **Checks** that name an upstream entity the codebase does not have at all are skipped.
+- **Map files** with a license comment above `meta:` or an `entityCount` that does not match the entities (hand-edited
+  maps) are read and written back unchanged.
+
+`npm run test:codebases -- <checkout> [<checkout> ...]` builds the palette of each game checkout and round-trips
+every map under its `Resources/Maps`; it passes on Qlippoth, upstream SS14, Frontier, Goob, DeltaV, Corvax,
+Einstein-Engines and Impstation.
+
 ### Draft and Exportable
 
 Stations have two profiles, switched above the *Checks* list:

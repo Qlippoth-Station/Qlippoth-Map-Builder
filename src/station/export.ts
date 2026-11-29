@@ -89,7 +89,7 @@ export function teleportTarget(doc: MapDocument, template?: string): [number, nu
 }
 
 export function exportStation(doc: MapDocument, palette: Palette, template?: string): ExportResult {
-  const source = doc.station ?? newSource(doc, template);
+  const source = doc.station ?? newSource(doc, template ?? newStationText(doc.name, palette.station));
   const { file, gridUid, originX, originY } = source;
   const grid = file.grids.find((candidate) => candidate.uid === gridUid);
   if (!grid) throw new Error("The station's grid is missing from its source map.");
@@ -155,11 +155,14 @@ export function exportStation(doc: MapDocument, palette: Palette, template?: str
     for (let i = from; i < to; i++) out.push(lines[i]);
   };
   const entityCount = file.entities.length - removed.size + added.length;
+  // The count in meta is only a hint to the game, and hand-edited maps often have it off by a few. It is moved by the
+  // entities added and removed rather than recounted, so a map saved without edits keeps its header as it was.
+  const writtenCount = file.entityCountLine >= 0 ? Number(lines[file.entityCountLine].slice(15)) + added.length - removed.size : entityCount;
 
   // Header up to and including "tilemap:".
   const [tilemapStart, tilemapEnd] = file.tilemapLines;
   for (let i = 0; i < tilemapStart; i++) {
-    out.push(i === file.entityCountLine ? `  entityCount: ${entityCount}` : lines[i]);
+    out.push(i === file.entityCountLine ? `  entityCount: ${Number.isFinite(writtenCount) ? writtenCount : entityCount}` : lines[i]);
   }
   const tilemap = new Map(file.tilemap);
   if (tilesChanged) {

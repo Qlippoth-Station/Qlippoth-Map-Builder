@@ -1,5 +1,6 @@
 import { LAYERS, type LayerId } from "./document";
 import { currentCodebaseId, customCodebases, DEFAULT_CODEBASE, registeredCodebases, setCurrentCodebase, type CodebaseInfo } from "./codebase/store";
+import type { StationProfile } from "./palette-core.mjs";
 
 /** What the game data says about an entity, read when the palette is built (see scripts/build-palette.mjs). */
 export interface ItemFlags {
@@ -51,6 +52,8 @@ export interface Palette {
   migrations: Map<string, string | null>;
   /** A RandomSpawner entity that random sets are exported as (its spawn list is overridden per placement). */
   spawnerCarrier: string | null;
+  /** How the codebase's own stations are set up (null for palettes built before this was recorded). */
+  station: StationProfile | null;
 }
 
 /** Editor-only markers. They are not game entities; the runtime generator reads them. */
@@ -108,7 +111,7 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
 
 /** Builds the palette from palette.json data (also used by Node scripts, with no atlas image). */
 export function createPalette(
-  data: { gameCommit?: string; iconSize: number; atlasColumns: number; items: PaletteItem[]; migrations?: Record<string, string | null>; spawnerCarrier?: string | null },
+  data: { gameCommit?: string; iconSize: number; atlasColumns: number; items: PaletteItem[]; migrations?: Record<string, string | null>; spawnerCarrier?: string | null; station?: StationProfile | null },
   atlasUrl: string,
   atlas: HTMLImageElement
 ): Palette {
@@ -126,6 +129,7 @@ export function createPalette(
     byLayer,
     migrations: new Map(Object.entries(data.migrations ?? {})),
     spawnerCarrier: data.spawnerCarrier ?? null,
+    station: data.station ?? null,
     codebase: { ...DEFAULT_CODEBASE, commit: data.gameCommit ?? null },
     credits: async () => [],
   };
