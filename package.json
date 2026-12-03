@@ -12,7 +12,8 @@
     "palette": "node scripts/build-palette.mjs",
     "palette:coverage": "node scripts/palette-coverage.mjs",
     "codebases": "node scripts/build-codebases.mjs",
-    "test:roundtrip": "tsx scripts/station-roundtrip.ts"
+    "test:roundtrip": "tsx scripts/station-roundtrip.ts",
+    "test:codebases": "tsx scripts/codebase-survey.ts"
   },
   "devDependencies": {
     "pngjs": "^7.0.0",

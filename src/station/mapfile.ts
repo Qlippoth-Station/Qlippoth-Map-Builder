@@ -98,7 +98,10 @@ const SPACE = "Space";
 export function parseMapFile(text: string): MapFile {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const lines = text.split(eol);
-  if (!lines[0]?.startsWith("meta:")) throw new MapFileError("Not a game map file (no meta section).");
+  // Some forks put a license comment (or blank lines) above the meta section; they are kept as they are.
+  let metaLine = 0;
+  while (metaLine < lines.length && (lines[metaLine].trim() === "" || lines[metaLine].trimStart().startsWith("#"))) metaLine++;
+  if (!lines[metaLine]?.startsWith("meta:")) throw new MapFileError("Not a game map file (no meta section).");
 
   const file: MapFile = {
     lines,
@@ -115,7 +118,7 @@ export function parseMapFile(text: string): MapFile {
     entityCountLine: -1,
   };
 
-  let i = 1;
+  let i = metaLine + 1;
   // meta
   for (; i < lines.length && lines[i].startsWith("  "); i++) {
     const line = lines[i];

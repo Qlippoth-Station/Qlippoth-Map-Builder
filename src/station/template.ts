@@ -1,6 +1,8 @@
 // The map a brand-new station is written into: a map entity and one empty station grid, with the components the
-// game's own station grids carry (taken from Resources/Maps/reach.yml, data removed). Tiles, atmosphere and entities
-// are filled in by the exporter.
+// game's own station grids carry (taken from Resources/Maps/reach.yml, data removed), less those the codebase's own
+// station maps do not carry. Tiles, atmosphere and entities are filled in by the exporter.
+
+import type { StationProfile } from "../palette-core.mjs";
 
 /** Station id for BecomesStation and the gameMap prototype: letters and digits of the name, PascalCase. */
 export function stationId(name: string): string {
@@ -14,12 +16,67 @@ export function yamlScalar(value: string): string {
   return /^[A-Za-z0-9 _.\-()]+$/.test(value) && !/^[\s\-]|\s$/.test(value) ? value : `'${value.replaceAll("'", "''")}'`;
 }
 
-export function newStationText(name: string): string {
+/**
+ * Station grid components of the template, each with the lines written under it. A codebase's own station map
+ * (its palette's station profile) decides which of them are written: a fork on an older engine does not know the
+ * newer ones, and the game refuses a map with a component it does not know.
+ */
+const GRID_COMPONENTS: [type: string, lines: string[]][] = [
+  ["MapGrid", ["      chunks: {}"]],
+  ["Broadphase", []],
+  ["Physics", ["      bodyStatus: InAir", "      angularDamping: 0.05", "      linearDamping: 0.05", "      fixedRotation: False", "      bodyType: Dynamic"]],
+  ["Fixtures", ["      fixtures: {}"]],
+  ["BecomesStation", []],
+  ["OccluderTree", []],
+  ["Shuttle", ["      dampingModifier: 0.25"]],
+  ["GridPathfinding", []],
+  ["Gravity", ["      gravityShakeSound: !type:SoundPathSpecifier", "        path: /Audio/Effects/alert.ogg"]],
+  ["DecalGrid", ["      chunkCollection:", "        version: 2", "        nodes: []"]],
+  [
+    "GridAtmosphere",
+    [
+      "      version: 2",
+      "      data:",
+      "        tiles: {}",
+      "        uniqueMixes:",
+      "        - volume: 2500",
+      "          immutable: True",
+      "          moles: {}",
+      "        - volume: 2500",
+      "          temperature: 293.15",
+      "          moles:",
+      "            Oxygen: 21.824879",
+      "            Nitrogen: 82.10312",
+      "        chunkSize: 4",
+    ],
+  ],
+  ["GasTileOverlay", []],
+  ["RadiationGridResistance", []],
+  ["SpreaderGrid", []],
+  ["ImplicitRoof", []],
+  ["ExplosionAirtightGrid", []],
+  ["TileHistory", ["      chunkHistory: {}"]],
+];
+
+/** The editor needs these to write a station, whatever the codebase's maps carry. */
+const REQUIRED_GRID_COMPONENTS = new Set(["MapGrid", "BecomesStation", "GridAtmosphere"]);
+
+const DEFAULT_ENGINE_VERSION = "272.0.0";
+
+/** Only the version number (e.g. "296.0.0"); anything else in the field is not copied into a new file. */
+function engineVersion(profile: StationProfile | null | undefined): string {
+  const version = profile?.engineVersion?.trim();
+  return version && /^[0-9][0-9A-Za-z.+-]*$/.test(version) ? version : DEFAULT_ENGINE_VERSION;
+}
+
+export function newStationText(name: string, profile?: StationProfile | null): string {
+  const known = profile?.gridComponents ? new Set(profile.gridComponents) : null;
+  const components = GRID_COMPONENTS.filter(([type]) => !known || known.has(type) || REQUIRED_GRID_COMPONENTS.has(type));
   return [
     "meta:",
     "  format: 7",
     "  category: Map",
-    "  engineVersion: 272.0.0",
+    `  engineVersion: ${engineVersion(profile)}`,
     '  forkId: ""',
     '  forkVersion: ""',
     "  time: 01/01/2026 00:00:00",
@@ -50,51 +107,7 @@ export function newStationText(name: string): string {
     `      name: ${yamlScalar(name)}`,
     "    - type: Transform",
     "      parent: 1",
-    "    - type: MapGrid",
-    "      chunks: {}",
-    "    - type: Broadphase",
-    "    - type: Physics",
-    "      bodyStatus: InAir",
-    "      angularDamping: 0.05",
-    "      linearDamping: 0.05",
-    "      fixedRotation: False",
-    "      bodyType: Dynamic",
-    "    - type: Fixtures",
-    "      fixtures: {}",
-    "    - type: BecomesStation",
-    `      id: ${stationId(name)}`,
-    "    - type: OccluderTree",
-    "    - type: Shuttle",
-    "      dampingModifier: 0.25",
-    "    - type: GridPathfinding",
-    "    - type: Gravity",
-    "      gravityShakeSound: !type:SoundPathSpecifier",
-    "        path: /Audio/Effects/alert.ogg",
-    "    - type: DecalGrid",
-    "      chunkCollection:",
-    "        version: 2",
-    "        nodes: []",
-    "    - type: GridAtmosphere",
-    "      version: 2",
-    "      data:",
-    "        tiles: {}",
-    "        uniqueMixes:",
-    "        - volume: 2500",
-    "          immutable: True",
-    "          moles: {}",
-    "        - volume: 2500",
-    "          temperature: 293.15",
-    "          moles:",
-    "            Oxygen: 21.824879",
-    "            Nitrogen: 82.10312",
-    "        chunkSize: 4",
-    "    - type: GasTileOverlay",
-    "    - type: RadiationGridResistance",
-    "    - type: SpreaderGrid",
-    "    - type: ImplicitRoof",
-    "    - type: ExplosionAirtightGrid",
-    "    - type: TileHistory",
-    "      chunkHistory: {}",
+    ...components.flatMap(([type, lines]) => [`    - type: ${type}`, ...(type === "BecomesStation" ? [`      id: ${stationId(name)}`] : lines)]),
     "...",
     "",
   ].join("\n");
@@ -104,12 +117,12 @@ export function newStationText(name: string): string {
  * A dungeon room atlas: one entity that is both the map and its grid (the game's DungeonSystem reads the grid from
  * the map entity), like Resources/Maps/Dungeon/*.yml. Rooms are laid out on it side by side.
  */
-export function newAtlasText(): string {
+export function newAtlasText(profile?: StationProfile | null): string {
   return [
     "meta:",
     "  format: 7",
     "  category: Map",
-    "  engineVersion: 272.0.0",
+    `  engineVersion: ${engineVersion(profile)}`,
     '  forkId: ""',
     '  forkVersion: ""',
     "  time: 01/01/2026 00:00:00",

@@ -44,12 +44,17 @@ const COMPONENT_CATEGORIES = {
  */
 export async function buildPalette(source, YAML, progress = () => {}) {
   const unreadable = [];
+  // Prototypes that could not be read the way the editor expects; they are left out and the rest goes on.
+  const warnings = [];
+  const warn = (message) => {
+    if (warnings.length < 200) warnings.push(message);
+  };
   const parseDocs = (path, text) => {
     // Game YAML uses custom tags (!type:Foo); they are irrelevant here and parsed as plain values.
     // Some files start with a BOM, which the parser does not accept.
     try {
-      const doc = YAML.parse(text.replace(/^﻿/, ""), { logLevel: "silent", uniqueKeys: false });
-      return Array.isArray(doc) ? doc : [];
+      const doc = YAML.parse(text.replace(/^﻿/, ""), { logLevel: "silent", uniqueKeys: false, customTags: [variantsTag(YAML)] });
+      return Array.isArray(doc) ? doc.flatMap(expandVariants) : [];
     } catch {
       unreadable.push(path);
       return [];
@@ -78,7 +83,7 @@ export async function buildPalette(source, YAML, progress = () => {}) {
   for (const { path, docs } of documents) {
     if (!path.startsWith("Prototypes/Tiles/")) continue;
     for (const proto of docs) {
-      if (proto?.type !== "tile" || !proto.id) continue;
+      if (proto?.type !== "tile" || typeof proto.id !== "string") continue;
       tileProtos.set(proto.id, proto);
       tileFiles.set(proto.id, path.slice("Prototypes/".length));
     }
@@ -95,17 +100,17 @@ export async function buildPalette(source, YAML, progress = () => {}) {
   const tileCredits = new Map();
   const attributions = await source.text("Textures/Tiles/attributions.yml");
   for (const entry of attributions ? parseDocs("Textures/Tiles/attributions.yml", attributions) : []) {
-    for (const name of entry?.files ?? []) tileCredits.set(name, { license: entry.license, copyright: entry.copyright });
+    for (const name of list(entry?.files)) tileCredits.set(name, { license: entry.license, copyright: entry.copyright });
   }
   const tiles = [];
   for (const [id, proto] of tileProtos) {
     if (proto.abstract) continue;
     const tile = resolveTile(id);
-    if (!tile.sprite) continue;
+    if (typeof tile.sprite !== "string") continue;
     const image = tile.sprite.replace(/^\//, "");
     tiles.push({
       id,
-      name: locale.get(tile.name) ?? tile.name ?? id,
+      name: String(locale.get(tile.name) ?? tile.name ?? id),
       layer: "floor",
       category: tile.isSubfloor ? "Subfloor" : "Floor",
       file: tileFiles.get(id),
@@ -122,9 +127,9 @@ export async function buildPalette(source, YAML, progress = () => {}) {
   for (const { path, docs } of documents) {
     const relative = path.slice("Prototypes/".length);
     for (const proto of docs) {
-      if (proto?.type === "entityCategory" && proto.id) {
+      if (proto?.type === "entityCategory" && typeof proto.id === "string") {
         categoryInfo[proto.id] = { hide: proto.hideSpawnMenu === true, inheritable: proto.inheritable !== false };
-      } else if (proto?.type === "entity" && proto.id) {
+      } else if (proto?.type === "entity" && typeof proto.id === "string") {
         entityProtos.set(proto.id, { proto, relative });
       }
     }
@@ -150,9 +155,9 @@ export async function buildPalette(source, YAML, progress = () => {}) {
     if (entry.proto.name) result.name = entry.proto.name;
     if (entry.proto.suffix) result.suffix = entry.proto.suffix;
     if (entry.proto.placement) result.placement = entry.proto.placement;
-    for (const category of entry.proto.categories ?? []) result.categories.add(category);
-    for (const component of entry.proto.components ?? []) {
-      if (!component?.type) continue;
+    for (const category of list(entry.proto.categories)) result.categories.add(category);
+    for (const component of list(entry.proto.components)) {
+      if (typeof component?.type !== "string") continue;
       const { type, ...fields } = component;
       result.components[type] = { ...result.components[type], ...fields };
     }
@@ -182,8 +187,29 @@ export async function buildPalette(source, YAML, progress = () => {}) {
   // The simplest concrete RandomSpawner entity carries the editor's random sets in exported maps.
   let spawnerCarrier = null;
   const ids = [...entityProtos.keys()].filter((id) => !entityProtos.get(id).proto.abstract);
-  const icons = await mapLimit(ids, 32, (id) => findIcon(resolve(id).components, readMeta, source), (done) => progress("sprites", done, ids.length));
+  const icons = await mapLimit(
+    ids,
+    32,
+    async (id) => {
+      try {
+        return await findIcon(resolve(id).components, readMeta, source);
+      } catch (error) {
+        warn(`${id}: no icon (${error.message})`);
+        return null;
+      }
+    },
+    (done) => progress("sprites", done, ids.length)
+  );
   ids.forEach((id, i) => {
+    try {
+      addEntity(id, i);
+    } catch (error) {
+      // Still listed, so maps that use it do not show it as unknown.
+      warn(`${id}: ${error.message}`);
+      entities.push({ id, name: id, layer: "object", category: displayCategory(entityProtos.get(id).relative), file: entityProtos.get(id).relative });
+    }
+  });
+  function addEntity(id, i) {
     const { relative } = entityProtos.get(id);
     const resolved = resolve(id);
     const components = resolved.components;
@@ -192,7 +218,7 @@ export async function buildPalette(source, YAML, progress = () => {}) {
       const score = [relative.includes("Spawners/Random") ? 0 : 1, Object.keys(components).length, id.length];
       if (!spawnerCarrier || compareScores(score, spawnerCarrier.score) < 0) spawnerCarrier = { id, score };
     }
-    const tags = new Set(components.Tag?.tags ?? []);
+    const tags = new Set(list(components.Tag?.tags));
     const categories = [...resolved.categories, ...Object.keys(components).map((type) => COMPONENT_CATEGORIES[type]).filter(Boolean)];
     const icon = icons[i];
     const name = stripMarkup(resolved.name ?? "") || id;
@@ -216,7 +242,7 @@ export async function buildPalette(source, YAML, progress = () => {}) {
         job: typeof components.SpawnPoint?.job_id === "string" ? components.SpawnPoint.job_id : undefined,
       }),
     });
-  });
+  }
 
   // ---- Atlas ----
   const sortKey = (a, b) => a.layer.localeCompare(b.layer) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name);
@@ -257,7 +283,16 @@ export async function buildPalette(source, YAML, progress = () => {}) {
     } catch {
       unreadable.push("migration.yml");
     }
+    if (!data || typeof data !== "object" || Array.isArray(data)) data = {};
     for (const [from, to] of Object.entries(data)) migrations[from] = typeof to === "string" && to.trim() !== "" && to !== "null" ? to : null;
+  }
+
+  // ---- Station profile ----
+  let station = null;
+  try {
+    station = await stationProfile(documents, source);
+  } catch (error) {
+    warn(`station profile: ${error.message}`);
   }
 
   const credits = new Map();
@@ -271,11 +306,74 @@ export async function buildPalette(source, YAML, progress = () => {}) {
       items: placed.map(({ credit, ...item }) => item),
       migrations,
       spawnerCarrier: spawnerCarrier?.id ?? null,
+      station,
     },
     atlas,
     credits: [...credits.values()].sort((a, b) => a.source.localeCompare(b.source)),
     unreadable,
+    warnings,
   };
+}
+
+/**
+ * How this codebase's own stations are set up, so new stations are written the same way: the components its station
+ * grids carry (a fork on an older engine does not know newer ones, and a map with an unknown component does not
+ * load), and the gameMap settings of its station maps. Taken from the smallest station map in its map pools that
+ * uses the codebase's most common station prototype.
+ */
+async function stationProfile(documents, source) {
+  const gameMaps = [];
+  const pooled = new Set();
+  for (const { docs } of documents) {
+    for (const proto of docs) {
+      if (proto?.type === "gameMap" && typeof proto.id === "string" && typeof proto.mapPath === "string") gameMaps.push(proto);
+      else if (proto?.type === "gameMapPool") for (const id of list(proto.maps)) pooled.add(id);
+    }
+  }
+  const mapFile = (gameMap) => gameMap.mapPath.replace(/^\/+/, "");
+  const firstStation = (gameMap) => (gameMap.stations && typeof gameMap.stations === "object" ? Object.values(gameMap.stations)[0] : null);
+  let candidates = gameMaps.filter((gameMap) => pooled.has(gameMap.id) && source.has(mapFile(gameMap)) && firstStation(gameMap));
+  if (!candidates.length) candidates = gameMaps.filter((gameMap) => source.has(mapFile(gameMap)) && firstStation(gameMap));
+  if (!candidates.length) return null;
+
+  const counts = new Map();
+  for (const gameMap of candidates) {
+    const proto = firstStation(gameMap)?.stationProto;
+    if (typeof proto === "string") counts.set(proto, (counts.get(proto) ?? 0) + 1);
+  }
+  const common = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
+  if (common) candidates = candidates.filter((gameMap) => firstStation(gameMap)?.stationProto === common);
+  const size = (gameMap) => source.size?.(mapFile(gameMap)) ?? 0;
+  candidates.sort((a, b) => size(a) - size(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const chosen = candidates[0];
+  const station = firstStation(chosen);
+  const component = (type) => list(station.components).find((entry) => entry?.type === type);
+  const shuttle = component("StationEmergencyShuttle")?.emergencyShuttlePath;
+  const prefix = component("StationNameSetup")?.nameGenerator?.prefixCreator;
+
+  const profile = {
+    gameMap: chosen.id,
+    stationProto: typeof station.stationProto === "string" ? station.stationProto : null,
+    emergencyShuttlePath: typeof shuttle === "string" ? shuttle : null,
+    namePrefix: typeof prefix === "string" || typeof prefix === "number" ? String(prefix) : null,
+    engineVersion: null,
+    gridComponents: null,
+  };
+
+  // The station grid is the entity with a BecomesStation component; its component list is all that is needed.
+  const text = await source.text(mapFile(chosen));
+  if (text) {
+    let components = [];
+    for (const line of text.split(/\r?\n/)) {
+      if (line.startsWith("  engineVersion: ")) profile.engineVersion = line.slice(17).trim();
+      else if (line.startsWith("  - uid: ")) {
+        if (components.includes("BecomesStation")) break;
+        components = [];
+      } else if (line.startsWith("    - type: ")) components.push(line.slice(12).trim());
+    }
+    if (components.includes("BecomesStation")) profile.gridComponents = components;
+  }
+  return profile;
 }
 
 /** Runs fn over items with at most `limit` in flight, keeping the order of results. */
@@ -296,7 +394,59 @@ async function mapLimit(items, limit, fn, onProgress = () => {}) {
 
 function parents(proto) {
   if (!proto.parent) return [];
-  return Array.isArray(proto.parent) ? proto.parent : [proto.parent];
+  return (Array.isArray(proto.parent) ? proto.parent : [proto.parent]).filter((parent) => typeof parent === "string");
+}
+
+/** A field that should hold a list; anything else (a fork's own syntax, a typo) counts as empty. */
+function list(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+// ---- Prototype variants ----
+// The game expands one prototype entry into several when fields are written as
+//   id: !type:CreateVariants { values: [A, B, C] }          (one value per variant)
+//   categories: !type:CreateVariants { sequences: [[], [X], [X]] }   (one list per variant)
+// anywhere in the entry, components included. Variant i takes item i of every such field.
+
+class Variants {
+  constructor(options) {
+    this.options = Array.isArray(options) ? options : [];
+  }
+}
+
+function variantsTag(YAML) {
+  return {
+    tag: "!type:CreateVariants",
+    collection: "map",
+    nodeClass: YAML.YAMLMap,
+    resolve(map) {
+      const node = new YAML.YAMLMap();
+      node.items = map.items;
+      node.toJSON = function (key, ctx) {
+        const fields = YAML.YAMLMap.prototype.toJSON.call(this, key, ctx) ?? {};
+        return new Variants(fields.values ?? fields.sequences);
+      };
+      return node;
+    },
+  };
+}
+
+function expandVariants(proto) {
+  let count = 0;
+  const scan = (value) => {
+    if (value instanceof Variants) count = Math.max(count, value.options.length);
+    else if (Array.isArray(value)) value.forEach(scan);
+    else if (value && typeof value === "object") Object.values(value).forEach(scan);
+  };
+  scan(proto);
+  if (!count) return [proto];
+  const pick = (value, i) => {
+    if (value instanceof Variants) return value.options[i];
+    if (Array.isArray(value)) return value.map((item) => pick(item, i));
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, pick(item, i)]));
+    return value;
+  };
+  return Array.from({ length: count }, (_, i) => pick(proto, i));
 }
 
 function compareScores(a, b) {
@@ -336,21 +486,21 @@ function compact(object) {
 async function findIcon(components, readMeta, source) {
   const icon = components.Icon ?? {};
   const sprite = components.Sprite ?? {};
-  const firstLayer = (sprite.layers ?? []).find((layer) => layer && (layer.state || layer.sprite)) ?? {};
-  const rsi = icon.sprite ?? sprite.sprite ?? firstLayer.sprite;
+  const firstLayer = list(sprite.layers).find((layer) => layer && (layer.state || layer.sprite)) ?? {};
+  const rsi = [icon.sprite, sprite.sprite, firstLayer.sprite].find((value) => typeof value === "string");
   if (!rsi) return null;
   const meta = await readMeta(rsi);
-  if (!meta) return null;
-  const states = (meta.states ?? []).map((state) => state.name);
-  let state = icon.state ?? sprite.state ?? firstLayer.state;
+  if (!meta || typeof meta !== "object") return null;
+  const states = list(meta.states).map((state) => state?.name).filter((name) => typeof name === "string");
+  let state = [icon.state, sprite.state, firstLayer.state].find((value) => typeof value === "string");
   if (!state || !states.includes(state)) state = states[0];
   if (!state) return null;
   const image = `Textures/${rsi}/${state}.png`;
   if (!source.has(image)) return null;
   return {
     image,
-    directions: meta.states.find((entry) => entry.name === state)?.directions ?? 1,
-    frame: meta.size ?? { x: ICON, y: ICON },
+    directions: Number(meta.states.find((entry) => entry?.name === state)?.directions) || 1,
+    frame: Number(meta.size?.x) > 0 && Number(meta.size?.y) > 0 ? { x: Number(meta.size.x), y: Number(meta.size.y) } : { x: ICON, y: ICON },
     credit: { source: `Textures/${rsi}`, license: meta.license, copyright: meta.copyright },
   };
 }

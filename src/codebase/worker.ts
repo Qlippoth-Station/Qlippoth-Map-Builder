@@ -6,7 +6,7 @@ import { githubResources, type RepositoryRef } from "./github";
 
 export type WorkerMessage =
   | { type: "progress"; stage: string; done: number; total: number }
-  | { type: "done"; commit: string; ref: string; palette: object; atlas: Blob; credits: object[]; unreadable: string[] }
+  | { type: "done"; commit: string; ref: string; palette: object; atlas: Blob; credits: object[]; unreadable: string[]; warnings: string[] }
   | { type: "error"; message: string };
 
 self.onmessage = async (event: MessageEvent<RepositoryRef>) => {
@@ -21,7 +21,7 @@ self.onmessage = async (event: MessageEvent<RepositoryRef>) => {
     const canvas = new OffscreenCanvas(built.atlas.width, built.atlas.height);
     canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(built.atlas.data), built.atlas.width, built.atlas.height), 0, 0);
     const atlas = await canvas.convertToBlob({ type: "image/png" });
-    post({ type: "done", commit: source.commit, ref: source.ref, palette: built.palette, atlas, credits: built.credits, unreadable: built.unreadable });
+    post({ type: "done", commit: source.commit, ref: source.ref, palette: built.palette, atlas, credits: built.credits, unreadable: built.unreadable, warnings: built.warnings });
   } catch (error) {
     post({ type: "error", message: (error as Error).message });
   }

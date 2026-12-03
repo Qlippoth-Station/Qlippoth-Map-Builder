@@ -1,5 +1,5 @@
 // Reads a game's Resources folder straight from a public GitHub repository, for building its palette in the browser.
-// The file list comes from GitHub's API (3-4 requests, well inside the 60 per hour allowed without signing in); the
+// The file list comes from GitHub's API (usually 3 to 10 requests, well inside the 60 per hour allowed without signing in); the
 // files themselves from raw.githubusercontent.com.
 
 import type { PaletteSource, RgbaImage } from "../palette-core.mjs";
@@ -31,6 +31,7 @@ interface TreeEntry {
   path: string;
   type: "blob" | "tree";
   sha: string;
+  size?: number;
 }
 
 export interface GithubResources extends PaletteSource {
@@ -46,21 +47,28 @@ export async function githubResources({ owner, repo, ref }: RepositoryRef): Prom
   const resources = root.tree.find((entry) => entry.path === "Resources" && entry.type === "tree");
   if (!resources) throw new Error("The repository has no Resources folder at its top.");
 
-  // One recursive listing of Resources, or (when GitHub cuts it short) one per folder the palette reads.
+  // One recursive listing of Resources. GitHub cuts a listing short past ~100,000 entries; a folder whose listing was
+  // cut is listed again one level down, folder by folder, so big forks still get every sprite. At the top only the
+  // folders the palette reads are followed (Maps: one station map tells which components station grids carry).
   const files = new Set<string>();
-  const listTree = async (sha: string, prefix: string) => {
-    const tree = await api<{ tree: TreeEntry[]; truncated: boolean }>(`/repos/${owner}/${repo}/git/trees/${sha}?recursive=1`);
-    for (const entry of tree.tree) if (entry.type === "blob") files.add(prefix + entry.path);
-    return tree.truncated;
+  const sizes = new Map<string, number>();
+  const add = (path: string, entry: TreeEntry) => {
+    files.add(path);
+    if (entry.size !== undefined) sizes.set(path, entry.size);
   };
-  if (await listTree(resources.sha, "")) {
-    files.clear();
-    const top = await api<{ tree: TreeEntry[] }>(`/repos/${owner}/${repo}/git/trees/${resources.sha}`);
-    for (const entry of top.tree) {
-      if (entry.type === "blob") files.add(entry.path);
-      else if (["Prototypes", "Textures", "Locale"].includes(entry.path)) await listTree(entry.sha, `${entry.path}/`);
+  const listFolder = async (sha: string, prefix: string, follow: (name: string) => boolean = () => true): Promise<void> => {
+    const tree = await api<{ tree: TreeEntry[]; truncated: boolean }>(`/repos/${owner}/${repo}/git/trees/${sha}?recursive=1`);
+    if (!tree.truncated) {
+      for (const entry of tree.tree) if (entry.type === "blob" && follow(entry.path.split("/")[0])) add(prefix + entry.path, entry);
+      return;
     }
-  }
+    const top = await api<{ tree: TreeEntry[] }>(`/repos/${owner}/${repo}/git/trees/${sha}`);
+    for (const entry of top.tree) {
+      if (entry.type === "blob") add(prefix + entry.path, entry);
+      else if (follow(entry.path)) await listFolder(entry.sha, `${prefix}${entry.path}/`);
+    }
+  };
+  await listFolder(resources.sha, "", (name) => ["Prototypes", "Textures", "Locale", "Maps", "migration.yml"].includes(name));
 
   const raw = (path: string) => `https://raw.githubusercontent.com/${owner}/${repo}/${commit}/Resources/${path.split("/").map(encodeURIComponent).join("/")}`;
   const sorted = [...files].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -75,6 +83,7 @@ export async function githubResources({ owner, repo, ref }: RepositoryRef): Prom
           (!dir.startsWith("Locale") || /tile/i.test(path))
       ),
     has: (path) => files.has(path),
+    size: (path) => sizes.get(path),
     text: async (path) => {
       if (!files.has(path)) return null;
       const response = await fetch(raw(path));

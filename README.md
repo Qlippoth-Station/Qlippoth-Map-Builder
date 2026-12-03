@@ -3,6 +3,9 @@
 A browser-based, visual editor for [Qlippoth Station](https://github.com/Qlippoth-Station/Qlippoth-station-14) maps.
 Contributors paint maps cell by cell with real game sprites, then save them as files the game reads.
 
+**▶ Open the editor: <https://qlippoth-station.github.io/Qlippoth-Map-Builder/>** (nothing to install; it runs in the
+browser).
+
 The editor has two modes, switched in the top bar. Both share the same tools, palette and shortcuts:
 
 | Mode | For | Saves |
@@ -92,6 +95,43 @@ The palette builder is shared: `src/palette-core.mjs` runs in Node for CI and in
 Maps keep prototype ids, so a map made with one codebase lists unknown ids in another; project files record the
 codebase they were made with.
 
+#### Works with other forks
+
+Forks differ, so the editor adapts to the codebase instead of assuming Qlippoth's:
+
+- **Prototypes in shapes the builder does not expect** (a field of the wrong type, a fork's own YAML tags) are left
+  out or read in part, and listed after the build; one odd prototype never stops the whole palette. Upstream's
+  `!type:CreateVariants` entries are expanded into their variants like the game does.
+- **New stations** are written like the codebase's own: the palette records a station profile from the smallest
+  station map in its map pools (the components its station grids carry, its engine version, station prototype,
+  emergency shuttle and name prefix). A fork on an older engine does not get components it does not know, which
+  would stop the map from loading.
+- **Checks** that name an upstream entity the codebase does not have at all are skipped.
+- **Map files** with a license comment above `meta:` or an `entityCount` that does not match the entities (hand-edited
+  maps) are read and written back unchanged.
+
+Tested and tuned by hand against these codebases; each one's palette builds and every one of its maps opens and
+saves back unchanged:
+
+| Codebase | Repository |
+|---|---|
+| Qlippoth Station | [Qlippoth-Station/Qlippoth-station-14](https://github.com/Qlippoth-Station/Qlippoth-station-14) |
+| Upstream SS14 (Wizards Den) | [space-wizards/space-station-14](https://github.com/space-wizards/space-station-14) |
+| Frontier | [new-frontiers-14/frontier-station-14](https://github.com/new-frontiers-14/frontier-station-14) |
+| Goob Station | [Goob-Station/Goob-Station](https://github.com/Goob-Station/Goob-Station) |
+| DeltaV | [DeltaV-Station/Delta-v](https://github.com/DeltaV-Station/Delta-v) |
+| Corvax | [space-syndicate/space-station-14](https://github.com/space-syndicate/space-station-14) |
+| Einstein Engines | [Simple-Station/Einstein-Engines](https://github.com/Simple-Station/Einstein-Engines) |
+| Impstation | [impstation/imp-station-14](https://github.com/impstation/imp-station-14) |
+
+Other forks usually work too. **If yours shows errors** (the palette does not build, a map does not open or comes
+out changed, a new station does not load in your game), please
+[open an issue](https://github.com/Qlippoth-Station/Qlippoth-Map-Builder/issues) with the fork's link and what you
+saw, and we will tune the editor for it and add it to this list.
+
+To check a fork yourself: `npm run test:codebases -- <checkout> [<checkout> ...]` builds the palette of each game
+checkout and opens and saves every map under its `Resources/Maps`.
+
 ### Draft and Exportable
 
 Stations have two profiles, switched above the *Checks* list:
@@ -116,6 +156,11 @@ Above the profile, stations switch between two submodes that decide which checks
   R&D server and protolathe, salvage magnet, microwave, communications console, ...). Some checks only apply once
   something else is placed (an emitter and containment once there is a singularity). Department checks run in both
   profiles; the lists were checked against the game's own station maps, which pass them.
+- **Department → Custom (sandbox)**: for a new kind of department, or just drawing freely. No design checks run at
+  all (no department, station-wide, lighting or module-edge checks), and nothing is marked critical, so a half-made
+  idea is never buried under red errors and Export is never blocked. Only the notes about ids (unknown to the palette,
+  renamed or removed by the game) stay, as plain warnings, so nothing surprises you when the map goes into the game.
+  Switch to a real department, or to Station, when it is time to check the work.
 
 Checks are listed in groups, each with its own color: in the Department submode the department's checks come first,
 in the department's game color; then the station-wide groups, *Spawn points*, *Power & gravity*, *Atmosphere*,

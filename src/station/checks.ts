@@ -74,6 +74,23 @@ const ESSENTIALS: [prefix: string, what: string, group: CheckGroup, level?: "err
   ["GasVentScrubber", "air scrubber (GasVentScrubber)", "atmos", undefined, true],
 ];
 
+/**
+ * Whether the codebase has any entity with one of these id prefixes. The checks name upstream SS14 ids; a fork that
+ * renamed or removed one should not be told forever that its maps lack it.
+ */
+const knownCache = new WeakMap<Palette, Map<string, boolean>>();
+function inCodebase(palette: Palette, prefixes: string[]): boolean {
+  let cache = knownCache.get(palette);
+  if (!cache) knownCache.set(palette, (cache = new Map()));
+  const key = prefixes.join("|");
+  let known = cache.get(key);
+  if (known === undefined) {
+    known = palette.items.some((item) => item.layer !== "marker" && prefixes.some((prefix) => item.id.startsWith(prefix)));
+    cache.set(key, known);
+  }
+  return known;
+}
+
 /** Light fixtures: the Lighting category, or the ids the game uses for lights and lamps outside it. */
 export function isLight(id: string, category: string | undefined): boolean {
   return category?.startsWith("Structures/Lighting") === true || /^(Always)?Powered.*light|^EmergencyLight|^Lamp/i.test(id);
@@ -132,19 +149,19 @@ export function exportableChecks(doc: MapDocument, palette: Palette, stationWide
   if (stationWide && !jobs) warnings.push({ message: "No job spawn points: the gameMap gets no job slots, so nobody can join as crew.", level: "error", group: "spawns" });
   for (const [prefix, what, group, level, local] of ESSENTIALS) {
     if (!stationWide && !local) continue;
-    if (!hasAny(ids, [prefix])) warnings.push({ message: `No ${what}.`, level, group });
+    if (!hasAny(ids, [prefix]) && inCodebase(palette, [prefix])) warnings.push({ message: `No ${what}.`, level, group });
   }
   return warnings;
 }
 
 /** Department submode: what the department's ticked areas need. */
-export function departmentChecks(doc: MapDocument, department: DepartmentId, areas: readonly string[]): StationWarning[] {
+export function departmentChecks(doc: MapDocument, palette: Palette, department: DepartmentId, areas: readonly string[]): StationWarning[] {
   const info = DEPARTMENT_INFO[department];
   const ids = placedIds(doc);
   const warnings: StationWarning[] = [];
   // The same need in two ticked areas (e.g. the ID console on the bridge and in the HoP's office) is listed once.
   const listed = new Set<string>();
-  const missing = (need: Requirement) => (!need.when || hasAny(ids, need.when)) && !hasAny(ids, need.any);
+  const missing = (need: Requirement) => (!need.when || hasAny(ids, need.when)) && !hasAny(ids, need.any) && inCodebase(palette, need.any);
   for (const area of info.areas) {
     if (!areas.includes(area.id)) continue;
     for (const need of area.needs) {

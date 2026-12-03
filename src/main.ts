@@ -408,6 +408,8 @@ function start(palette: Palette, autosaves: Autosaves): void {
     const link = h("input", { type: "text", placeholder: "https://github.com/owner/repo  or  owner/repo", "aria-label": "GitHub repository", class: "repo-link" });
     const progress = h("progress", { max: 1, value: 0, hidden: true });
     const status = h("p", { class: "muted" });
+    // What the build left out (unreadable files, prototypes in a shape the editor does not know); the rest is kept.
+    const skipped = h("details", { class: "muted", hidden: true });
     let worker: Worker | null = null;
 
     const use = async (id: string | null) => {
@@ -503,6 +505,7 @@ function start(palette: Palette, autosaves: Autosaves): void {
       worker?.terminate();
       worker = new Worker(new URL("./codebase/worker.ts", import.meta.url), { type: "module" });
       progress.hidden = false;
+      skipped.hidden = true;
       status.textContent = "Reading the repository…";
       const stages: Record<string, string> = { listing: "Listing files", prototypes: "Reading prototypes", sprites: "Reading sprite data", images: "Loading sprites" };
       worker.onmessage = async (event: MessageEvent<WorkerMessage>) => {
@@ -537,7 +540,18 @@ function start(palette: Palette, autosaves: Autosaves): void {
           status.textContent = "Built, but the browser refused to store it (private mode?).";
           return;
         }
-        status.textContent = `Built ${items} palette items from ${name} @ ${message.commit.slice(0, 8)}.`;
+        const station = (message.palette as { station?: { gameMap: string } | null }).station;
+        status.textContent =
+          `Built ${items} palette items from ${name} @ ${message.commit.slice(0, 8)}. ` +
+          (station ? `New stations are set up like its ${station.gameMap} map.` : "No station map found in its map pools; new stations use the editor's own template.");
+        const notes = [...message.unreadable.map((file) => `Unreadable YAML: Resources/${file}`), ...message.warnings];
+        if (notes.length) {
+          skipped.replaceChildren(
+            h("summary", {}, `${notes.length} file(s) or prototype(s) were skipped or read in part; everything else is in the palette.`),
+            h("ul", {}, ...notes.slice(0, 100).map((note) => h("li", {}, note)))
+          );
+          skipped.hidden = false;
+        }
         void render();
       };
       worker.postMessage(repository);
@@ -591,7 +605,8 @@ function start(palette: Palette, autosaves: Autosaves): void {
         ),
         h("div", { class: "button-row" }, link, h("button", { type: "button", class: "primary", onclick: build }, "Build palette")),
         progress,
-        status
+        status,
+        skipped
       );
     };
     void render();

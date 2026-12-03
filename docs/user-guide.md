@@ -135,6 +135,10 @@ Stations also have two **submodes**, switched at the top of the Checks list:
   example *Engineering*, *Engine & power storage*, *Atmospherics*. The checks then ask for what that department has in
   a normal station: its job spawn points, lockers, vendors and machines. The department's problems are shown first,
   in the department's colour.
+- **Department → Custom (sandbox)**: pick *Custom (sandbox)* in the department list when you are inventing a new kind
+  of department or just drawing freely. Then no checks get in your way: nothing is shown in red and nothing blocks
+  saving or exporting. Only small notes about unknown or renamed objects stay. Pick a real department, or switch to
+  **Station**, when you want the work checked.
 
 ## Changing what you made
 
@@ -299,6 +303,12 @@ If the station uses random rooms (from the **Random** tab), the package also has
 The palette's names and pictures come from one game codebase, Qlippoth Station by default. **Codebase** in the top bar lists the codebases served with the editor and lets you build the palette of any public SS14 fork from its GitHub link.
 
 Press **Use…** next to a codebase to see what changes before you switch: how many objects it removes and adds, listed by the prototype file they are defined in (click a file to see its objects). It also warns when objects placed in the open map would be missing in the other codebase. **Use** switches; **Back** keeps the current one.
+
+Every fork changes things, so the editor follows the codebase you pick:
+
+- If some of its prototypes are written in a way the editor does not understand, the build still finishes; the few it skipped are listed under the status line.
+- A new station is set up like that codebase's own station maps, so the game you host it on can load it (an older fork's game refuses map parts it does not know). The exported gameMap uses its station type, emergency shuttle and name prefix.
+- Checks about objects that codebase does not have at all are not shown.
 
 ## Common problems
 
