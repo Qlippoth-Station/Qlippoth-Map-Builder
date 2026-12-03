@@ -27,7 +27,7 @@ import { loadAutosaves, saveAutosave, saveLastMode, type Autosaves } from "./sto
 import { ModuleLibrary, type ModuleRecord } from "./modules";
 import { RandomSetLibrary } from "./randomsets";
 import { exportProject, openProject, slug } from "./project";
-import { buildRightSidebar, buildSidebar, buildTopBar } from "./ui";
+import { buildRightSidebar, buildSidebar, buildTopBar, sidebarResizer } from "./ui";
 import { MapView, isTyping } from "./view";
 import { key, openGuide, p, ui } from "./guide";
 
@@ -427,11 +427,28 @@ function start(palette: Palette, autosaves: Autosaves): void {
       const next = await loadCodebaseItems(id);
       const back = h("button", { type: "button", class: "secondary", onclick: () => void render() }, "Back");
       const go = h("button", { type: "button", class: "primary", onclick: () => void use(id) }, `Use ${info.name}`);
+      // Switching with a cleared map: for starting over with the other codebase's objects.
+      const goReset = h(
+        "button",
+        {
+          type: "button",
+          class: "secondary",
+          title: "Clear the open map, then switch. The page reloads, so the clearing cannot be undone afterwards.",
+          onclick: async () => {
+            if (editor.canReset && !window.confirm(`Clear "${editor.doc.name}" and switch to ${info.name}? The page reloads, so this cannot be undone.`)) return;
+            editor.resetMap();
+            // Lets the editor's listeners queue the autosave of the cleared map before it is flushed.
+            await Promise.resolve();
+            await use(id);
+          },
+        },
+        `Use ${info.name} and reset the map`
+      );
       if (!next) {
         clear(
           body,
           h("p", {}, `The palette of ${info.name} could not be read, so the changes cannot be listed. You can still switch to it.`),
-          h("footer", { class: "button-row end" }, back, go)
+          h("footer", { class: "button-row end" }, back, goReset, go)
         );
         return;
       }
@@ -492,7 +509,7 @@ function start(palette: Palette, autosaves: Autosaves): void {
         section("removed", diff.removed, diff.removedCount),
         section("added", diff.added, diff.addedCount),
         noFiles ? h("p", { class: "muted" }, "One of the palettes was built before files were recorded, so its objects are grouped by palette category.") : null,
-        h("footer", { class: "button-row end" }, back, go)
+        h("footer", { class: "button-row end" }, back, goReset, go)
       );
     };
 
@@ -748,7 +765,7 @@ function start(palette: Palette, autosaves: Autosaves): void {
         body: [
           p("This guide walks you through the editor one part at a time. On each page the parts it talks about are circled on the screen, with an arrow pointing at them."),
           p("Move between pages with the ", ui("Next"), " and ", ui("Back"), " buttons, or with the ", key("←"), " and ", key("→"), " keys. The dots at the bottom jump straight to a page."),
-          p("The guide closes from its last page."),
+          p("Close it any time with the ", ui("×"), " in the top right corner or ", key("Esc"), "; the ", ui("Guide"), " button opens it again."),
         ],
       },
       {
@@ -772,11 +789,12 @@ function start(palette: Palette, autosaves: Autosaves): void {
       },
       {
         title: "Name, size and undo",
-        targets: ["name", "size", "undo"],
+        targets: ["name", "size", "undo", "reset"],
         body: [
           p("The text box holds the map's name. It becomes the file name when you save."),
           p(ui("W"), " and ", ui("H"), " are the width and height in tiles. Making a map smaller cuts off what lies outside."),
           p(ui("Undo"), " and ", ui("Redo"), " step back and forward through your changes (", key("Ctrl+Z"), " and ", key("Ctrl+Y"), ")."),
+          p(ui("Reset"), " clears the whole map at once to start over; ", ui("Undo"), " brings it all back."),
         ],
       },
       {
@@ -1072,10 +1090,12 @@ function start(palette: Palette, autosaves: Autosaves): void {
     }
   });
 
+  const workspace = h("main", { class: "workspace" }, buildSidebar(editor, view, actions), stage, buildRightSidebar(editor, library, randomSets, view, actions));
+  workspace.append(sidebarResizer(workspace, "left"), sidebarResizer(workspace, "right"));
   clear(
     app,
     buildTopBar(editor, actions),
-    h("main", { class: "workspace" }, buildSidebar(editor, view, actions), stage, buildRightSidebar(editor, library, randomSets, view, actions)),
+    workspace,
     status,
     dialog
   );

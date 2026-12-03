@@ -34,11 +34,13 @@ Everything happens in your browser. Nothing is uploaded; your work stays on your
 
 | Where | What is there |
 |---|---|
-| **Top bar** | Mode switch, the map's name and size, **New**, **Open**, **Add**, **Save**, **Undo**/**Redo**, **Game**, **Codebase**, **?** (shortcuts), **Guide** (a step-by-step tour of the screen), **Credits** |
+| **Top bar** | Mode switch, the map's name and size, **Undo**/**Redo**, **Reset** (clear the whole map), **New**, **Open**, **Add**, **Save**, **Game**, **Codebase**, **?** (shortcuts), **Guide** (a step-by-step tour of the screen; close it any time with the **×** in the top right corner or **Esc**), **Credits** |
 | **Left side** | **Tools** (what the mouse does), **Layers**, **View** options and the **Checks** list (problems in the map) |
 | **Middle** | The map |
 | **Right side** | Three tabs: **Palette** (things to paint with), **Modules** (saved map parts), **Random** (random choices) |
 | **Bottom** | Status bar: which codebase the pictures come from, the cell under the mouse |
+
+Need more room for the palette or the checks? Drag the inner edge of either side panel to make it wider; double-click the edge to bring it back to its narrowest. The editor remembers the widths in this browser.
 
 Moving around the map:
 
@@ -160,6 +162,8 @@ Right click a cell: the **Cell** panel lists everything in it. **⟳** turns one
 ### Undo
 
 **Undo** and **Redo** in the top bar (or **Ctrl+Z** / **Ctrl+Y**) take back or redo your last steps.
+
+**Reset**, after the thin line next to them, clears the whole map at once: every layer, placed modules and room slots. The name and size stay. It is one step, so **Undo** brings everything back.
 
 ## Saving, opening and autosave
 
@@ -302,7 +306,7 @@ If the station uses random rooms (from the **Random** tab), the package also has
 
 The palette's names and pictures come from one game codebase, Qlippoth Station by default. **Codebase** in the top bar lists the codebases served with the editor and lets you build the palette of any public SS14 fork from its GitHub link.
 
-Press **Use…** next to a codebase to see what changes before you switch: how many objects it removes and adds, listed by the prototype file they are defined in (click a file to see its objects). It also warns when objects placed in the open map would be missing in the other codebase. **Use** switches; **Back** keeps the current one.
+Press **Use…** next to a codebase to see what changes before you switch: how many objects it removes and adds, listed by the prototype file they are defined in (click a file to see its objects). It also warns when objects placed in the open map would be missing in the other codebase. **Use** switches; **Use … and reset the map** clears the open map first, to start over with the other codebase's objects (the page reloads when switching, so this clearing cannot be undone; save first if you want to keep the map); **Back** keeps the current one.
 
 Every fork changes things, so the editor follows the codebase you pick:
 
