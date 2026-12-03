@@ -126,7 +126,7 @@ saves back unchanged:
 
 Other forks usually work too. **If yours shows errors** (the palette does not build, a map does not open or comes
 out changed, a new station does not load in your game), please
-[open an issue](https://github.com/Qlippoth-Station/Qlippoth-Map-Builder/issues) with the fork's link and what you
+[open an issue](https://github.com/Qlippoth-Station/Qlippoth-Map-Builder/issues/new?template=add_server.yml) with the fork's link and what you
 saw, and we will tune the editor for it and add it to this list.
 
 To check a fork yourself: `npm run test:codebases -- <checkout> [<checkout> ...]` builds the palette of each game

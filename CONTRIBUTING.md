@@ -8,7 +8,7 @@
 - For bugs, give the steps, what you expected and what happened, plus the mode, codebase and browser.
 - Attach the file that shows the problem (`.domain.json`, map `.yml` or project file) and a screenshot if it helps.
   Errors from the browser console (F12) help a lot.
-- A fork's palette does not build or its maps do not open: include the fork's GitHub link.
+- A codebase (fork) added by its link does not work: use the **Codebase problem** form and include the fork's link.
 - Problems in the game itself, not in the editor, belong in the
   [game repository](https://github.com/Qlippoth-Station/Qlippoth-station-14).
 - Write in English.
