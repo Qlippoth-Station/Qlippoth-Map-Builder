@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://github.com/Qlippoth-Station/Qlippoth-Map-Builder/blob/main/docs/user-guide.md
+    about: How to use the editor, step by step. Check it before asking a usage question.
+  - name: Game issues
+    url: https://github.com/Qlippoth-Station/Qlippoth-station-14
+    about: Problems in the game itself, not in the editor, belong in the game repository.
