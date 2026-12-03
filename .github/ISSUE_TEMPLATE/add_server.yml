@@ -1,0 +1,51 @@
+name: Codebase problem
+description: Adding a codebase (an SS14 fork) fails, or its maps do not open.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when a codebase added by its link does not work. For other editor bugs, use **Bug report**.
+  - type: input
+    id: repository
+    attributes:
+      label: Codebase link
+      description: The GitHub link you pasted into **Codebase**.
+      placeholder: https://github.com/owner/repo
+    validations:
+      required: true
+  - type: input
+    id: ref
+    attributes:
+      label: Branch, tag or commit
+      description: Leave empty if you used the default branch.
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What goes wrong?
+      options:
+        - The palette does not build
+        - A map does not open
+        - A map opens but looks wrong (missing or wrong items)
+        - A saved map does not load in the game
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: map
+    attributes:
+      label: Map file
+      description: For map problems, the path of the map in the repository.
+      placeholder: Resources/Maps/box.yml
+  - type: textarea
+    id: details
+    attributes:
+      label: Details and errors
+      description: What happened, and any error shown in the editor or the browser console (F12).
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Firefox 133, Windows 11

@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in the editor does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search [existing issues](https://github.com/Qlippoth-Station/Qlippoth-Map-Builder/issues) first. One problem per issue.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Switch to Station mode
+        2. Select a 3x3 area
+        3. Choose Fill and click inside it
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include errors from the browser console (F12) if there are any.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Domain
+        - Station
+        - Both / not sure
+    validations:
+      required: true
+  - type: input
+    id: codebase
+    attributes:
+      label: Codebase
+      description: Shown in the status bar. For a fork, paste its GitHub link.
+      placeholder: Qlippoth Station
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Firefox 133, Windows 11
+  - type: textarea
+    id: files
+    attributes:
+      label: Files and screenshots
+      description: Drag in the file that shows the problem and screenshots if helpful. If GitHub refuses a file type, zip it first.
