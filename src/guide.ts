@@ -1,5 +1,6 @@
 // The Guide: a step-by-step tour. Each page explains one part of the editor and points at its buttons on the
-// screen (a ring around each, with an arrow from the card). It can only be closed from its last page.
+// screen (a ring around each, with an arrow from the card). It closes from the × in the top right corner, with Escape,
+// or from its last page.
 
 import { clear, h } from "./dom";
 
@@ -84,8 +85,8 @@ function exitPoint(rect: Rect, x: number, y: number, gap = 0): [number, number] 
 }
 
 /**
- * Shows the guide over the editor. Left/right arrow keys and the buttons move between pages; Escape does not close it
- * (only the last page's button does).
+ * Shows the guide over the editor. Left/right arrow keys and the buttons move between pages; the × in the top right
+ * corner, Escape and the last page's button close it.
  */
 export function openGuide(pages: GuidePage[]): void {
   document.querySelector(".tour")?.remove();
@@ -93,7 +94,8 @@ export function openGuide(pages: GuidePage[]): void {
 
   const shade = svg("svg", { class: "tour-shade", "aria-hidden": "true" });
   const card = h("div", { class: "tour-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "tour-title" });
-  const root = h("div", { class: "tour" }, shade, card);
+  const closeButton = h("button", { type: "button", class: "tour-close", title: "Close the guide (Esc)", "aria-label": "Close the guide" }, "×");
+  const root = h("div", { class: "tour" }, shade, card, closeButton);
 
   const close = () => {
     window.removeEventListener("resize", layout);
@@ -101,6 +103,7 @@ export function openGuide(pages: GuidePage[]): void {
     document.removeEventListener("focusin", onFocus);
     root.remove();
   };
+  closeButton.addEventListener("click", close);
   const go = (to: number) => {
     index = Math.max(0, Math.min(pages.length - 1, to));
     render();
@@ -108,15 +111,16 @@ export function openGuide(pages: GuidePage[]): void {
   const onKey = (event: KeyboardEvent) => {
     // Tab, Enter and Space work as usual on the card's own buttons.
     if (event.key === "Tab" || event.key === "Enter" || event.key === " ") return;
-    if (event.key === "ArrowRight") go(index + 1);
+    if (event.key === "Escape") close();
+    else if (event.key === "ArrowRight") go(index + 1);
     else if (event.key === "ArrowLeft") go(index - 1);
-    // Every other key (Escape included) is kept from the editor behind the guide.
+    // Every key is kept from the editor behind the guide.
     event.preventDefault();
     event.stopImmediatePropagation();
   };
-  // Keeps keyboard focus inside the card.
+  // Keeps keyboard focus inside the guide (its card and the close button).
   const onFocus = (event: FocusEvent) => {
-    if (!card.contains(event.target as Node)) card.querySelector<HTMLElement>(".tour-nav.primary")?.focus();
+    if (!root.contains(event.target as Node)) card.querySelector<HTMLElement>(".tour-nav.primary")?.focus();
   };
 
   const render = () => {
@@ -222,9 +226,9 @@ export function openGuide(pages: GuidePage[]): void {
     shade.replaceChildren(defs, ...shapes);
   }
 
-  // Clicks on the shade do nothing: the guide closes only from its last page.
+  // Clicks on the shade do nothing, so a stray click does not lose the reader's place; the × closes it.
   root.addEventListener("pointerdown", (event) => {
-    if (!card.contains(event.target as Node)) event.preventDefault();
+    if (!card.contains(event.target as Node) && event.target !== closeButton) event.preventDefault();
   });
   window.addEventListener("resize", layout);
   window.addEventListener("keydown", onKey, true);

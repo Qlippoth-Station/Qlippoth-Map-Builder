@@ -910,6 +910,11 @@ export function buildTopBar(editor: Editor, actions: TopBarActions): HTMLElement
   const height = h("input", { type: "number", min: MIN_SIZE, "aria-label": "Height", class: "size" });
   const undo = h("button", { class: "secondary", title: "Undo (Ctrl+Z)", onclick: () => editor.undo() }, "Undo");
   const redo = h("button", { class: "secondary", title: "Redo (Ctrl+Y)", onclick: () => editor.redo() }, "Redo");
+  const reset = h(
+    "button",
+    { class: "secondary", title: "Clear the whole map: every layer, placed modules and room slots (Undo brings it back)", onclick: () => editor.resetMap(), "data-guide": "reset" },
+    "Reset"
+  );
   const saveButton = h("button", { class: "primary", title: "Download .json (Ctrl+S)", onclick: () => actions.save(), "data-guide": "save" }, "Save");
 
   name.addEventListener("change", () => editor.rename(name.value.trim() || "Untitled"));
@@ -948,6 +953,7 @@ export function buildTopBar(editor: Editor, actions: TopBarActions): HTMLElement
     if (document.activeElement !== height) height.value = String(editor.doc.height);
     undo.disabled = !editor.canUndo;
     redo.disabled = !editor.canRedo;
+    reset.disabled = !editor.canReset;
     saveButton.classList.toggle("unsaved", editor.dirty);
     document.title = `${editor.dirty ? "• " : ""}${editor.doc.name} – ${MODE_INFO[editor.mode].title}`;
   };
@@ -965,6 +971,8 @@ export function buildTopBar(editor: Editor, actions: TopBarActions): HTMLElement
     h("label", { class: "size-field", "data-guide": "size" }, h("span", {}, "W"), width),
     h("label", { class: "size-field", "data-guide": "size" }, h("span", {}, "H"), height),
     h("div", { class: "group", "data-guide": "undo" }, undo, redo),
+    h("span", { class: "toolbar-divider", "aria-hidden": "true" }),
+    reset,
     h("div", { class: "spacer" }),
     h(
       "div",
@@ -981,3 +989,86 @@ export function buildTopBar(editor: Editor, actions: TopBarActions): HTMLElement
     h("button", { class: "ghost", onclick: () => actions.showCredits() }, "Credits")
   );
 }
+
+/**
+ * A handle on a sidebar's inner edge that drags it wider (or back), between its CSS width (the narrowest) and about
+ * half the window. Double-click or Home puts it back to the narrowest; arrow keys move it in steps. The width is
+ * remembered in this browser.
+ */
+export function sidebarResizer(workspace: HTMLElement, side: "left" | "right"): HTMLElement {
+  const variable = `--${side}-width`;
+  const storageKey = `mapBuilder.sidebarWidth.${side}`;
+  // The widths in style.css (.workspace --left-width / --right-width).
+  const narrowest = () => (side === "left" ? 220 : 300);
+  const widest = () => Math.max(narrowest(), Math.floor(window.innerWidth * 0.45));
+  let width = narrowest();
+
+  const handle = h("div", {
+    class: `sidebar-resize ${side}`,
+    role: "separator",
+    tabindex: 0,
+    "aria-orientation": "vertical",
+    "aria-label": `${side === "left" ? "Left" : "Right"} sidebar width`,
+    title: "Drag to widen the sidebar; double-click for its narrowest width",
+  });
+  const apply = (next: number, remember = false) => {
+    width = Math.round(Math.min(widest(), Math.max(narrowest(), next)));
+    if (width === narrowest()) workspace.style.removeProperty(variable);
+    else workspace.style.setProperty(variable, `${width}px`);
+    handle.setAttribute("aria-valuenow", String(width));
+    handle.setAttribute("aria-valuemin", String(narrowest()));
+    handle.setAttribute("aria-valuemax", String(widest()));
+    if (remember) {
+      try {
+        localStorage.setItem(storageKey, String(width));
+      } catch {
+        // Not remembered (private mode, storage blocked); the width still applies now.
+      }
+    }
+  };
+  let saved = 0;
+  try {
+    saved = Number(localStorage.getItem(storageKey)) || 0;
+  } catch {
+    // Starts at the narrowest width.
+  }
+  apply(saved || narrowest());
+
+  handle.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    const startX = event.clientX;
+    const startWidth = width;
+    handle.classList.add("dragging");
+    document.body.classList.add("resizing-sidebar");
+    const move = (moved: PointerEvent) => apply(startWidth + (side === "left" ? moved.clientX - startX : startX - moved.clientX));
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      handle.classList.remove("dragging");
+      document.body.classList.remove("resizing-sidebar");
+      apply(width, true);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  });
+  handle.addEventListener("dblclick", () => apply(narrowest(), true));
+  handle.addEventListener("keydown", (event) => {
+    const step = event.shiftKey ? 64 : 16;
+    const outward = side === "left" ? "ArrowRight" : "ArrowLeft";
+    const inward = side === "left" ? "ArrowLeft" : "ArrowRight";
+    if (event.key === outward) apply(width + step, true);
+    else if (event.key === inward) apply(width - step, true);
+    else if (event.key === "Home") apply(narrowest(), true);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  // A smaller window keeps the sidebar within its widest.
+  window.addEventListener("resize", () => apply(width));
+  return handle;
+}
+

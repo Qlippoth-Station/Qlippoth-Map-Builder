@@ -38,6 +38,11 @@ making a map, saving and opening, Add, modules, and getting a station into the g
 7. **Save** downloads the file: a `.domain.json` for domains, a game map `.yml` for stations. **Open** takes either
    kind of file and switches to its mode, including the game's own map files (`Resources/Maps/*.yml`).
 
+**Undo** / **Redo** (Ctrl+Z / Ctrl+Y) step through changes. **Reset**, after them, clears the whole map (every layer,
+placed modules and room slots; name and size stay) as one undo step. Both side panels can be dragged wider from their
+inner edge (their default width is the narrowest; double-click the edge to go back), and the widths are remembered in
+the browser. The **Guide** tour closes from the **×** in its top right corner or with **Esc**.
+
 ### Station maps
 
 Opening a game map and saving it without edits gives back the same file, byte for byte. The editor shows the main
@@ -93,7 +98,9 @@ between:
 
 The palette builder is shared: `src/palette-core.mjs` runs in Node for CI and in a Web Worker for GitHub links.
 Maps keep prototype ids, so a map made with one codebase lists unknown ids in another; project files record the
-codebase they were made with.
+codebase they were made with. Before switching, **Use…** lists what the palette loses and gains; next to **Use** there
+is **Use … and reset the map**, which clears the open map first (the page reloads on a switch, so that clearing cannot
+be undone).
 
 #### Works with other forks
 

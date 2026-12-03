@@ -514,6 +514,27 @@ export class Editor {
     this.emit("history");
   }
 
+  /**
+   * Empties the map: every cell of every layer, placed modules and room slots. Name, size and the mode's settings stay.
+   * One undo step, so Undo brings everything back.
+   */
+  resetMap(): void {
+    this.commitFloating();
+    this.setSelection(null);
+    this.beginStroke();
+    for (const layer of LAYERS) {
+      for (const key of [...this.doc.layers[layer].keys()]) this.set(layer, ...parseKey(key), null);
+    }
+    if (this.instances.length) this.record({ type: "instances", before: this.instances, after: [] });
+    if (this.roomSlots.length) this.record({ type: "slots", before: this.roomSlots, after: [] });
+    this.endStroke();
+  }
+
+  /** Whether the map holds anything Reset would clear. */
+  get canReset(): boolean {
+    return LAYERS.some((layer) => this.doc.layers[layer].size > 0) || this.instances.length > 0 || this.roomSlots.length > 0 || !!this.floating;
+  }
+
   get canUndo(): boolean {
     return this.undoStack.length > 0 || !!this.floating;
   }
